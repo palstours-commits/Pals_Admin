@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import DOMPurify from "dompurify";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { getPackageById } from "../../../store/slice/packageSlice";
@@ -25,6 +26,13 @@ const ViewPackageSection = () => {
       </div>
     );
   }
+
+  const { importantInfo, tripHighlights } = singlePackage;
+  const importantInfoSections = (
+    Array.isArray(importantInfo) ? importantInfo : [{ content: importantInfo }]
+  ).filter(
+    (section) => typeof section?.content === "string" && section.content.trim(),
+  );
 
   return (
     <div className="px-20 space-y-6">
@@ -57,40 +65,40 @@ const ViewPackageSection = () => {
         </p>
       </div>
       <ul className="list-disc pl-6 space-y-2 text-gray-600">
-        {singlePackage.tripHighlights
-          .match(/<li>(.*?)<\/li>/g)
-          ?.map((li, index) => (
+        {typeof tripHighlights === "string" &&
+          tripHighlights.match(/<li>(.*?)<\/li>/g)?.map((li, index) => (
             <li
               key={index}
               dangerouslySetInnerHTML={{
-                __html: li.replace(/<\/?li>/g, ""),
+                __html: DOMPurify.sanitize(li.replace(/<\/?li>/g, "")),
               }}
             />
           ))}
       </ul>
 
-      {singlePackage?.importantInfo && (
-        <div>
-          {singlePackage?.importantInfo && (
-            <div>
-              <h4 className="text-xl font-semibold mb-3">
-                Important Information
-              </h4>
-              <ul className="list-disc pl-6 space-y-2 text-gray-600">
-                {singlePackage.importantInfo
-                  .match(/<li>(.*?)<\/li>/g)
-                  ?.map((li, index) => (
-                    <li
-                      key={index}
-                      dangerouslySetInnerHTML={{
-                        __html: li.replace(/<\/?li>/g, ""),
-                      }}
-                    />
-                  ))}
-              </ul>
-            </div>
-          )}
-        </div>
+      {importantInfoSections.length > 0 && (
+        <section>
+          <h4 className="text-xl font-semibold mb-3">Important Information</h4>
+          <div className="space-y-4 text-gray-600">
+            {importantInfoSections.map(({ _id, title, content }, index) => (
+              <div key={_id ?? index}>
+                {typeof title === "string" && title.trim() && (
+                  <h5 className="font-semibold mb-2">{title}</h5>
+                )}
+                <div
+                  className="space-y-2 [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6"
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(content, {
+                      USE_PROFILES: { html: true },
+                      FORBID_TAGS: ["style"],
+                      FORBID_ATTR: ["style"],
+                    }),
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );
