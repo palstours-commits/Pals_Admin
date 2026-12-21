@@ -165,7 +165,7 @@ const PackageSection = () => {
           {filteredPackages?.length > 0 ? (
             viewType === "grid" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 p-8">
-                {visiblePackages.map((pkg) => (
+                {visiblePackages.map((pkg, index) => (
                   <div
                     key={pkg._id}
                     className="bg-white rounded-xl shadow-lg overflow-hidden"
@@ -175,6 +175,7 @@ const PackageSection = () => {
                         <Image
                           src={pkg.images?.[0]}
                           alt={pkg.packageName}
+                          loading={index < 3 ? "eager" : "lazy"}
                           className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                         />
                       </div>
@@ -242,7 +243,7 @@ const PackageSection = () => {
               </div>
             ) : (
               <div className="p-6 space-y-4">
-                {visiblePackages.map((pkg) => (
+                {visiblePackages.map((pkg, index) => (
                   <div
                     key={pkg._id}
                     className="bg-white rounded-lg shadow flex gap-4 p-4 items-center"
@@ -254,6 +255,7 @@ const PackageSection = () => {
                       <Image
                         src={pkg.images?.[0]}
                         alt={pkg.packageName}
+                        loading={index === 0 ? "eager" : "lazy"}
                         className="h-full w-full object-cover rounded-md"
                       />
                     </Link>
