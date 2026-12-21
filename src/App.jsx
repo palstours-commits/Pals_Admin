@@ -8,6 +8,7 @@ import { useEffect } from "react";
 import HomePage from "./pages/Home/HomePage";
 import NotFound from "./pages/NotFound/NotFound";
 import Login from "./pages/Login/Login";
+import PageErrorBoundary from "./common/PageErrorBoundary";
 import ProtectedLayout from "./protectedRoute/ProtectedRoute";
 import Menu from "./pages/Menu/Menu";
 import SubMenu from "./pages/SubMenu/SubMenu";
@@ -45,7 +46,14 @@ function App() {
 
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+      <Route
+        path="/login"
+        element={
+          <PageErrorBoundary>
+            <Login />
+          </PageErrorBoundary>
+        }
+      />
       <Route element={<ProtectedLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/menus" element={<Menu />} />

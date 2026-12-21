@@ -3,6 +3,7 @@ import Header from "../component/Common/Header/Header";
 import Sidebar from "../component/Common/Sidebar/Sidebar";
 import { useState } from "react";
 import { useSelector } from "react-redux";
+import PageErrorBoundary from "../common/PageErrorBoundary";
 
 const ProtectedLayout = () => {
   const { accessToken, loading } = useSelector((state) => state.auth);
@@ -49,7 +50,9 @@ const ProtectedLayout = () => {
         />
 
         <div className="flex-1 overflow-y-auto p-4 md:py-10 md:px-0 bg-gray-100">
-          <Outlet />
+          <PageErrorBoundary>
+            <Outlet />
+          </PageErrorBoundary>
         </div>
       </div>
     </div>
