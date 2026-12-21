@@ -10,6 +10,8 @@ import {
 import { notifyAlert } from "../../../utils/notificationService";
 
 const STATUS_OPTIONS = ["PENDING", "CONFIRMED", "CANCELLED", "RESOLVED"];
+const STAY_TYPE_OPTIONS = ["Standard", "Deluxe", "Premium", "Luxury"];
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const ACCOMMODATION_OPTIONS = [
   { _id: "Not Yet Decided", name: "Not Yet Decided" },
@@ -24,40 +26,37 @@ const ACCOMMODATION_OPTIONS = [
 
 const CreateContact = ({ contactData, onClose }) => {
   const dispatch = useDispatch();
+  const usesStayFields = Boolean(contactData && (
+    "name" in contactData || "arrivalDate" in contactData || "stayType" in contactData
+  ));
+  const accommodationOptions = usesStayFields
+    ? STAY_TYPE_OPTIONS.map((name) => ({ _id: name, name }))
+    : ACCOMMODATION_OPTIONS;
+  const savedAccommodation = usesStayFields
+    ? contactData.stayType
+    : contactData?.accommodationType;
+  const savedArrivalDate = contactData?.arrivalDate ?? contactData?.tentativeArrivalDate;
 
   const { actionLoading, error, message } = useSelector(
     (state) => state.contactus
   );
 
-  const [formData, setFormData] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    mobile: "",
-    tentativeArrivalDate: "",
-    numberOfNights: "",
-    accommodationType: "",
-    message: "",
-    contactUsStatus: "PENDING",
-  });
-
-  useEffect(() => {
-    if (contactData) {
-      setFormData({
-        firstName: contactData?.firstName || "",
-        lastName: contactData?.lastName || "",
-        email: contactData?.email || "",
-        mobile: contactData?.mobile || "",
-        tentativeArrivalDate: contactData?.tentativeArrivalDate
-          ? contactData.tentativeArrivalDate.split("T")[0]
-          : "",
-        numberOfNights: contactData?.numberOfNights || "",
-        accommodationType: contactData?.accommodationType || "",
-        message: contactData?.message || "",
-        contactUsStatus: contactData?.contactUsStatus || "PENDING",
-      });
-    }
-  }, [contactData]);
+  const [formData, setFormData] = useState(() => ({
+    name: contactData?.name ?? [contactData?.firstName, contactData?.lastName].filter(Boolean).join(" "),
+    firstName: contactData?.firstName ?? "",
+    lastName: contactData?.lastName ?? "",
+    email: contactData?.email ?? "",
+    mobile: contactData?.mobile ?? "",
+    tentativeArrivalDate: savedArrivalDate?.split("T")[0] ?? "",
+    departureDate: contactData?.departureDate?.split("T")[0] ?? "",
+    numberOfNights: contactData?.numberOfNights ?? "",
+    accommodationType: savedAccommodation ?? "",
+    message: contactData?.tourDescription ?? contactData?.message ?? "",
+    contactUsStatus: contactData?.contactUsStatus ?? "PENDING",
+  }));
+  const arrival = Date.parse(formData.tentativeArrivalDate);
+  const departure = Date.parse(formData.departureDate);
+  const nights = departure >= arrival ? (departure - arrival) / MILLISECONDS_PER_DAY : "";
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -66,9 +65,37 @@ const CreateContact = ({ contactData, onClose }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (actionLoading) return;
+
+    if (usesStayFields) {
+      dispatch(updateContact({
+        id: contactData._id,
+        data: {
+          name: formData.name.trim(),
+          email: formData.email,
+          mobile: formData.mobile,
+          country: contactData.country,
+          arrivalDate: formData.tentativeArrivalDate || null,
+          departureDate: formData.departureDate || null,
+          stayType: formData.accommodationType || null,
+          numberOfGuests: contactData.numberOfGuests,
+          tourDescription: formData.message,
+          contactUsStatus: formData.contactUsStatus,
+        },
+      }));
+      return;
+    }
+
     const payload = {
-      ...formData,
-      numberOfNights: formData.numberOfNights ? Number(formData.numberOfNights) : "",
+      firstName: formData.firstName,
+      lastName: formData.lastName,
+      email: formData.email,
+      mobile: formData.mobile,
+      tentativeArrivalDate: formData.tentativeArrivalDate,
+      numberOfNights: formData.numberOfNights === "" ? "" : Number(formData.numberOfNights),
+      accommodationType: formData.accommodationType,
+      message: formData.message,
+      contactUsStatus: formData.contactUsStatus,
     };
     if (contactData) {
       dispatch(updateContact({ id: contactData._id, data: payload }));
@@ -102,26 +129,32 @@ const CreateContact = ({ contactData, onClose }) => {
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="text-sm font-medium block mb-1">First Name *</label>
+              <label className="text-sm font-medium block mb-1">
+                {usesStayFields ? "Name *" : "First Name *"}
+              </label>
               <input
-                name="firstName"
-                value={formData.firstName}
+                name={usesStayFields ? "name" : "firstName"}
+                value={usesStayFields ? formData.name : formData.firstName}
                 onChange={handleChange}
                 required
                 className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0"
               />
             </div>
 
-            <div>
-              <label className="text-sm font-medium block mb-1">Last Name *</label>
-              <input
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleChange}
-                required
-                className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0"
-              />
-            </div>
+            {!usesStayFields && (
+              <div>
+                <label className="text-sm font-medium block mb-1">
+                  {contactData ? "Last Name" : "Last Name *"}
+                </label>
+                <input
+                  name="lastName"
+                  value={formData.lastName}
+                  onChange={handleChange}
+                  required={!contactData}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0"
+                />
+              </div>
+            )}
 
             <div>
               <label className="text-sm font-medium block mb-1">Email *</label>
@@ -147,26 +180,43 @@ const CreateContact = ({ contactData, onClose }) => {
             </div>
 
             <div>
-              <label className="text-sm font-medium block mb-1">Tentative Arrival Date</label>
+              <label className="text-sm font-medium block mb-1">
+                {usesStayFields ? "Arrival Date" : "Tentative Arrival Date"}
+              </label>
               <input
                 type="date"
                 name="tentativeArrivalDate"
                 value={formData.tentativeArrivalDate}
                 onChange={handleChange}
-                min={new Date().toISOString().split("T")[0]}
+                min={contactData ? undefined : new Date().toISOString().split("T")[0]}
                 className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0"
               />
             </div>
+
+            {usesStayFields && (
+              <div>
+                <label className="text-sm font-medium block mb-1">Departure Date</label>
+                <input
+                  type="date"
+                  name="departureDate"
+                  value={formData.departureDate}
+                  onChange={handleChange}
+                  min={formData.tentativeArrivalDate || undefined}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0"
+                />
+              </div>
+            )}
 
             <div>
               <label className="text-sm font-medium block mb-1">Number of Nights</label>
               <input
                 type="number"
                 name="numberOfNights"
-                value={formData.numberOfNights}
+                value={usesStayFields ? nights : formData.numberOfNights}
                 onChange={handleChange}
-                min={1}
-                max={99}
+                readOnly={usesStayFields}
+                min={contactData ? 0 : 1}
+                max={contactData ? undefined : 99}
                 className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0"
               />
             </div>
@@ -180,7 +230,10 @@ const CreateContact = ({ contactData, onClose }) => {
                 className="w-full border border-gray-300 rounded-md px-3 py-2 outline-0 bg-white"
               >
                 <option value="">Select Type of Stay</option>
-                {ACCOMMODATION_OPTIONS.map((opt) => (
+                {savedAccommodation && !accommodationOptions.some((opt) => opt._id === savedAccommodation) && (
+                  <option value={savedAccommodation}>{savedAccommodation}</option>
+                )}
+                {accommodationOptions.map((opt) => (
                   <option key={opt._id} value={opt._id}>
                     {opt.name}
                   </option>
@@ -228,6 +281,7 @@ const CreateContact = ({ contactData, onClose }) => {
             </button>
             <button
               type="submit"
+              disabled={actionLoading}
               className="px-6 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800"
             >
               {actionLoading ? "Please wait..." : "Save Contact"}
