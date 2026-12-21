@@ -211,11 +211,16 @@ const contactusSlice = createSlice({
 
       .addCase(updateContact.pending, (state) => {
         state.actionLoading = true;
+        state.error = null;
       })
       .addCase(updateContact.fulfilled, (state, action) => {
         state.actionLoading = false;
         state.message =
           action.payload?.message || "Contact updated successfully";
+      })
+      .addCase(updateContact.rejected, (state, action) => {
+        state.actionLoading = false;
+        state.error = action.payload ?? action.error.message;
       })
 
       .addCase(updateContactStatus.fulfilled, (state, action) => {

@@ -74,6 +74,9 @@ const dashboardSlice = createSlice({
     counts: null,
     bookings: [],
     recent: [],
+    recentType: null,
+    recentRequestId: null,
+    recentError: null,
     loading: false,
     bookingsLoading: false,
     recentLoading: false,
@@ -83,6 +86,7 @@ const dashboardSlice = createSlice({
   reducers: {
     clearDashboardError(state) {
       state.error = null;
+      state.recentError = null;
     },
   },
   extraReducers: (builder) => {
@@ -113,17 +117,23 @@ const dashboardSlice = createSlice({
         state.error = action.payload;
       })
 
-      .addCase(getDashboardRecent.pending, (state) => {
+      .addCase(getDashboardRecent.pending, (state, action) => {
+        state.recentType = action.meta.arg;
+        state.recentRequestId = action.meta.requestId;
         state.recentLoading = true;
-        state.error = null;
+        state.recentError = null;
       })
       .addCase(getDashboardRecent.fulfilled, (state, action) => {
+        if (state.recentRequestId !== action.meta.requestId) return;
+        const records = action.payload?.records ??
+          (state.recentType === "contactus" ? action.payload?.messages : null);
         state.recentLoading = false;
-        state.recent = action.payload?.records || [];
+        state.recent = Array.isArray(records) ? records : [];
       })
       .addCase(getDashboardRecent.rejected, (state, action) => {
+        if (state.recentRequestId !== action.meta.requestId) return;
         state.recentLoading = false;
-        state.error = action.payload;
+        state.recentError = action.payload ?? action.error.message;
       });
   },
 });

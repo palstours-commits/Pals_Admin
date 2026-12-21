@@ -20,6 +20,7 @@ const STATUS_COLORS = {
   CANCELLED: "bg-red-100 text-red-700",
   RESOLVED: "bg-blue-100 text-blue-700",
 };
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 const ContactSection = () => {
   const dispatch = useDispatch();
@@ -38,19 +39,36 @@ const ContactSection = () => {
   const [selectData, setSelectData] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const filteredContacts = messageList.filter((item) => {
-    if (!searchTerm.trim()) return true;
-    const search = searchTerm.toLowerCase();
-    return (
-      item.firstName?.toLowerCase().includes(search) ||
-      item.lastName?.toLowerCase().includes(search) ||
-      item.email?.toLowerCase().includes(search) ||
-      item.mobile?.toString().includes(search) ||
-      item.accommodationType?.toLowerCase().includes(search) ||
-      item.contactUsStatus?.toLowerCase().includes(search) ||
-      item.message?.toLowerCase().includes(search)
-    );
-  });
+  const search = searchTerm.trim().toLowerCase();
+  const filteredContacts = messageList
+    .map((item) => {
+      const name =
+        item.name?.trim() || [item.firstName, item.lastName].filter(Boolean).join(" ");
+      const arrival = Date.parse(item.arrivalDate || item.tentativeArrivalDate);
+      const departure = Date.parse(item.departureDate);
+      const nights =
+        Math.floor(departure / MILLISECONDS_PER_DAY) -
+        Math.floor(arrival / MILLISECONDS_PER_DAY);
+
+      return {
+        item,
+        name,
+        arrival,
+        nights: departure >= arrival ? nights : item.numberOfNights,
+        accommodation: item.stayType ?? item.accommodationType,
+      };
+    })
+    .filter(({ item, name, accommodation }) => {
+      if (!search) return true;
+      return [
+        name,
+        item.email,
+        item.mobile,
+        accommodation,
+        item.contactUsStatus,
+        item.tourDescription ?? item.message,
+      ].some((value) => value?.toString().toLowerCase().includes(search));
+    });
 
   useEffect(() => {
     dispatch(getContacts());
@@ -124,29 +142,34 @@ const ContactSection = () => {
               </div>
 
               {filteredContacts.length > 0 ? (
-                filteredContacts.map((item) => (
+                filteredContacts.map(({ item, name, arrival, nights, accommodation }) => (
                   <div
                     key={item._id}
                     className="grid grid-cols-9 px-7 py-4 text-sm items-center border-b border-gray-100 hover:bg-gray-50 transition min-w-[1100px]"
                   >
                     <div className="font-medium">
-                      {item.firstName} {item.lastName}
+                      {name || "—"}
                     </div>
                     <div className="truncate pr-2" title={item.email}>
                       {item.email}
                     </div>
                     <div>{item.mobile}</div>
                     <div className="text-gray-600">
-                      {item.tentativeArrivalDate
-                        ? new Date(item.tentativeArrivalDate).toLocaleDateString(
+                      {Number.isFinite(arrival)
+                        ? new Date(arrival).toLocaleDateString(
                             "en-IN",
-                            { day: "2-digit", month: "short", year: "numeric" }
+                            {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                              timeZone: "UTC",
+                            }
                           )
                         : "—"}
                     </div>
-                    <div className="text-center">{item.numberOfNights ?? "—"}</div>
-                    <div className="truncate pr-2 text-gray-700" title={item.accommodationType}>
-                      {item.accommodationType ?? "—"}
+                    <div className="text-center">{nights ?? "—"}</div>
+                    <div className="truncate pr-2 text-gray-700" title={accommodation}>
+                      {accommodation ?? "—"}
                     </div>
                     <div>
                       <span
