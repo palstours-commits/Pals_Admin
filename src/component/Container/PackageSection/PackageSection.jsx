@@ -16,6 +16,8 @@ import {
 } from "../../../store/slice/packageSlice";
 import { Link } from "react-router-dom";
 
+const PACKAGE_BATCH_SIZE = 12;
+
 const PackageSection = () => {
   const dispatch = useDispatch();
 
@@ -30,6 +32,7 @@ const PackageSection = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [viewType, setViewType] = useState("grid");
+  const [visibleLimit, setVisibleLimit] = useState(PACKAGE_BATCH_SIZE);
 
   const filteredPackages = packages?.filter((pkg) => {
     if (!searchTerm.trim()) return true;
@@ -44,6 +47,11 @@ const PackageSection = () => {
       (search === "inactive" && pkg?.status === 0)
     );
   });
+
+  const matchingPackages = filteredPackages ?? [];
+  const visiblePackages = typeof IntersectionObserver === "function"
+    ? matchingPackages.slice(0, visibleLimit)
+    : matchingPackages;
 
   useEffect(() => {
     dispatch(getPackages());
@@ -89,8 +97,9 @@ const PackageSection = () => {
                 type="text"
                 placeholder="Search by name or status..."
                 value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setVisibleLimit(PACKAGE_BATCH_SIZE);
                 }}
                 className="border border-gray-300 px-4 py-2 rounded-md text-sm w-64 focus:outline-none "
               />
@@ -126,7 +135,7 @@ const PackageSection = () => {
           {filteredPackages?.length > 0 ? (
             viewType === "grid" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 p-8">
-                {filteredPackages.map((pkg) => (
+                {visiblePackages.map((pkg) => (
                   <div
                     key={pkg._id}
                     className="bg-white rounded-xl shadow-lg overflow-hidden"
@@ -203,7 +212,7 @@ const PackageSection = () => {
               </div>
             ) : (
               <div className="p-6 space-y-4">
-                {filteredPackages.map((pkg) => (
+                {visiblePackages.map((pkg) => (
                   <div
                     key={pkg._id}
                     className="bg-white rounded-lg shadow flex gap-4 p-4 items-center"
