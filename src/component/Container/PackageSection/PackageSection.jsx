@@ -1,6 +1,6 @@
 import { Calendar, LayoutGrid, List } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "../../../common/Image";
 import DotMenu from "../../../common/DotMenu";
 import CreatePackage from "./CreatePackage";
@@ -33,6 +33,7 @@ const PackageSection = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [viewType, setViewType] = useState("grid");
   const [visibleLimit, setVisibleLimit] = useState(PACKAGE_BATCH_SIZE);
+  const loadMoreRef = useRef(null);
 
   const filteredPackages = packages?.filter((pkg) => {
     if (!searchTerm.trim()) return true;
@@ -52,10 +53,39 @@ const PackageSection = () => {
   const visiblePackages = typeof IntersectionObserver === "function"
     ? matchingPackages.slice(0, visibleLimit)
     : matchingPackages;
+  const matchCount = matchingPackages.length;
+  const visibleCount = visiblePackages.length;
+  const hasMore = visibleCount < matchCount;
 
   useEffect(() => {
     dispatch(getPackages());
   }, [dispatch]);
+
+  useEffect(() => {
+    const marker = loadMoreRef.current;
+    if (openModal || !hasMore || !marker) return;
+
+    let active = true;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!active || !entry?.isIntersecting) return;
+
+        active = false;
+        observer.disconnect();
+        setVisibleLimit((limit) => Math.min(limit + PACKAGE_BATCH_SIZE, matchCount));
+      },
+      {
+        root: marker.closest("[data-admin-scroll-root]"),
+        rootMargin: "0px 0px 200px 0px",
+      },
+    );
+
+    observer.observe(marker);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [hasMore, matchCount, openModal, searchTerm, viewType, visibleCount]);
 
   useEffect(() => {
     if (deletedMessage) {
@@ -283,6 +313,7 @@ const PackageSection = () => {
               </p>
             </div>
           )}
+          {hasMore && <div ref={loadMoreRef} className="h-px" aria-hidden="true" />}
         </div>
       )}
       <ConfirmDeleteModal
