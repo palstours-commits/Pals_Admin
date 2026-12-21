@@ -16,6 +16,13 @@ import ConfirmDeleteModal from "../../../common/CommonDeleteModel";
 import { notifyAlert } from "../../../utils/notificationService";
 
 const ITEMS_PER_PAGE = 8;
+const ENQUIRY_TABS = [
+  { label: "All Guest", statuses: [] },
+  { label: "Pending", statuses: ["pending"] },
+  { label: "Booked", statuses: ["booked", "confirmed"] },
+  { label: "Canceled", statuses: ["canceled", "cancelled"] },
+  { label: "Refund", statuses: ["refund"] },
+];
 
 const EnquirySection = () => {
   const dispatch = useDispatch();
@@ -32,15 +39,21 @@ const EnquirySection = () => {
   const [deleteId, setDeleteId] = useState(null);
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState(ENQUIRY_TABS[0]);
 
-  const filteredEnquiries = enquiries.filter((guest) => {
+  const filteredEnquiries = (enquiries ?? []).filter((guest) => {
+    const status = guest?.enquiryStatus?.toLowerCase();
+    if (activeTab.statuses.length && !activeTab.statuses.includes(status)) {
+      return false;
+    }
+
     if (!searchTerm.trim()) return true;
     const search = searchTerm.toLowerCase();
     return (
       guest?.name?.toLowerCase().includes(search) ||
       guest?.email?.toLowerCase().includes(search) ||
       guest?.phone?.toString().includes(search) ||
-      guest?.enquiryStatus?.toLowerCase().includes(search) ||
+      status?.includes(search) ||
       guest?.packageId?.packageName?.toLowerCase().includes(search)
     );
   });
@@ -97,22 +110,22 @@ const EnquirySection = () => {
             <div className="flex justify-between items-center flex-wrap gap-4">
               <div className="overflow-x-auto">
                 <div className="flex items-center gap-6 text-sm font-medium whitespace-nowrap min-w-max">
-                  {[
-                    "All Guest",
-                    "Pending",
-                    "Booked",
-                    "Canceled",
-                    "Refund",
-                  ]?.map((tab, idx) => (
+                  {ENQUIRY_TABS.map((tab) => (
                     <button
-                      key={tab}
+                      key={tab.label}
+                      type="button"
+                      aria-pressed={activeTab === tab}
+                      onClick={() => {
+                        setActiveTab(tab);
+                        setCurrentPage(1);
+                      }}
                       className={`pb-3 transition-all ${
-                        idx === 0
+                        activeTab === tab
                           ? "border-b-2 border-[#14532D] text-[#14532D]"
                           : "text-slate-500 hover:text-slate-800"
                       }`}
                     >
-                      {tab}
+                      {tab.label}
                     </button>
                   ))}
                 </div>
