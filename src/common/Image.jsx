@@ -1,6 +1,6 @@
 const IMG_URL = import.meta.env.VITE_BASE_IMAGE_URL || "";
 
-const Image = ({ src = "", alt = "image", className = "", style = {} }) => {
+const Image = ({ src = "", alt = "image", className = "", style = {}, loading }) => {
     const isAbsolute =
         src?.startsWith("http") ||
         src?.startsWith("blob:") ||
@@ -14,6 +14,7 @@ const Image = ({ src = "", alt = "image", className = "", style = {} }) => {
             alt={alt}
             className={className}
             style={style}
+            loading={loading}
             onError={(e) => {
                 e.currentTarget.src = "https://assets.webdads2u.com/images/1778042348274-image-not-found--1-.png";
             }}

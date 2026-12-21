@@ -1,6 +1,6 @@
 import { Calendar, LayoutGrid, List } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "../../../common/Image";
 import DotMenu from "../../../common/DotMenu";
 import CreatePackage from "./CreatePackage";
@@ -16,6 +16,8 @@ import {
 } from "../../../store/slice/packageSlice";
 import { Link } from "react-router-dom";
 
+const PACKAGE_BATCH_SIZE = 12;
+
 const PackageSection = () => {
   const dispatch = useDispatch();
 
@@ -30,6 +32,8 @@ const PackageSection = () => {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [viewType, setViewType] = useState("grid");
+  const [visibleLimit, setVisibleLimit] = useState(PACKAGE_BATCH_SIZE);
+  const loadMoreRef = useRef(null);
 
   const filteredPackages = packages?.filter((pkg) => {
     if (!searchTerm.trim()) return true;
@@ -45,9 +49,43 @@ const PackageSection = () => {
     );
   });
 
+  const matchingPackages = filteredPackages ?? [];
+  const visiblePackages = typeof IntersectionObserver === "function"
+    ? matchingPackages.slice(0, visibleLimit)
+    : matchingPackages;
+  const matchCount = matchingPackages.length;
+  const visibleCount = visiblePackages.length;
+  const hasMore = visibleCount < matchCount;
+
   useEffect(() => {
     dispatch(getPackages());
   }, [dispatch]);
+
+  useEffect(() => {
+    const marker = loadMoreRef.current;
+    if (openModal || !hasMore || !marker) return;
+
+    let active = true;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!active || !entry?.isIntersecting) return;
+
+        active = false;
+        observer.disconnect();
+        setVisibleLimit((limit) => Math.min(limit + PACKAGE_BATCH_SIZE, matchCount));
+      },
+      {
+        root: marker.closest("[data-admin-scroll-root]"),
+        rootMargin: "0px 0px 200px 0px",
+      },
+    );
+
+    observer.observe(marker);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [hasMore, matchCount, openModal, searchTerm, viewType, visibleCount]);
 
   useEffect(() => {
     if (deletedMessage) {
@@ -89,8 +127,9 @@ const PackageSection = () => {
                 type="text"
                 placeholder="Search by name or status..."
                 value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
+                onChange={(event) => {
+                  setSearchTerm(event.target.value);
+                  setVisibleLimit(PACKAGE_BATCH_SIZE);
                 }}
                 className="border border-gray-300 px-4 py-2 rounded-md text-sm w-64 focus:outline-none "
               />
@@ -126,7 +165,7 @@ const PackageSection = () => {
           {filteredPackages?.length > 0 ? (
             viewType === "grid" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-10 p-8">
-                {filteredPackages.map((pkg) => (
+                {visiblePackages.map((pkg, index) => (
                   <div
                     key={pkg._id}
                     className="bg-white rounded-xl shadow-lg overflow-hidden"
@@ -136,6 +175,7 @@ const PackageSection = () => {
                         <Image
                           src={pkg.images?.[0]}
                           alt={pkg.packageName}
+                          loading={index < 3 ? "eager" : "lazy"}
                           className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
                         />
                       </div>
@@ -203,7 +243,7 @@ const PackageSection = () => {
               </div>
             ) : (
               <div className="p-6 space-y-4">
-                {filteredPackages.map((pkg) => (
+                {visiblePackages.map((pkg, index) => (
                   <div
                     key={pkg._id}
                     className="bg-white rounded-lg shadow flex gap-4 p-4 items-center"
@@ -215,6 +255,7 @@ const PackageSection = () => {
                       <Image
                         src={pkg.images?.[0]}
                         alt={pkg.packageName}
+                        loading={index === 0 ? "eager" : "lazy"}
                         className="h-full w-full object-cover rounded-md"
                       />
                     </Link>
@@ -274,6 +315,7 @@ const PackageSection = () => {
               </p>
             </div>
           )}
+          {hasMore && <div ref={loadMoreRef} className="h-px" aria-hidden="true" />}
         </div>
       )}
       <ConfirmDeleteModal

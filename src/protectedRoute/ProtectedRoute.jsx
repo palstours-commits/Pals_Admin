@@ -49,7 +49,10 @@ const ProtectedLayout = () => {
           toggleMobile={() => setMobileOpen(!mobileOpen)}
         />
 
-        <div className="flex-1 overflow-y-auto p-4 md:py-10 md:px-0 bg-gray-100">
+        <div
+          data-admin-scroll-root
+          className="flex-1 overflow-y-auto p-4 md:py-10 md:px-0 bg-gray-100"
+        >
           <PageErrorBoundary>
             <Outlet />
           </PageErrorBoundary>
