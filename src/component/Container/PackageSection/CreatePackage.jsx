@@ -75,6 +75,7 @@ const CreatePackage = ({ packageData, onClose }) => {
 
   useEffect(() => {
     if (packageData) {
+      const { importantInfo } = packageData;
       setFormData({
         zoneId: packageData?.zoneId?._id || "",
         menuId: packageData?.zoneId?.menuId?._id || "",
@@ -90,6 +91,11 @@ const CreatePackage = ({ packageData, onClose }) => {
         },
         tripHighlights: packageData?.tripHighlights || "",
         itinerary: packageData?.itinerary || [],
+        importantInfo: Array.isArray(importantInfo)
+          ? importantInfo
+          : typeof importantInfo === "string" && importantInfo.trim()
+            ? [{ title: "", content: importantInfo }]
+            : [],
         overview: {
           Description: packageData?.overview?.Description || "",
           icon: Array.isArray(packageData?.overview?.icon)
@@ -559,8 +565,8 @@ const CreatePackage = ({ packageData, onClose }) => {
 
                 <ImportantInfoEditor
                   value={formData.importantInfo}
-                  onChange={(value) =>
-                    setFormData({ ...formData, importantInfo: value })
+                  onChange={(importantInfo) =>
+                    setFormData((previous) => ({ ...previous, importantInfo }))
                   }
                 />
               </div>
